@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login</title>
+
+  <!-- Fonte e CSS -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="login-bg">
+  <h1>Login</h1>
+
+  <!-- Formulário de Login -->
+  <form id="loginForm">
+    <label for="email">Email:</label>
+    <input type="email" id="email" autocomplete="username" required>
+
+    <label for="password">Senha:</label>
+    <input type="password" id="password" autocomplete="current-password" required>
+
+    <button type="submit">Entrar</button>
+  </form>
+
+  <button id="goToRegister" class="secondary-button">Criar Conta</button>
+  <div id="message" class="alert"></div>
+
+  <!-- Firebase -->
+  <script type="module">
+    // Buscar config do backend
+    const configResponse = await fetch('/config');
+    const firebaseConfig = await configResponse.json();
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    const loginForm = document.getElementById("loginForm");
+    const messageDiv = document.getElementById("message");
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      try {
+        // Login no Firebase Auth primeiro
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const idToken = await userCredential.user.getIdToken();
+
+        // Enviar ID token para o backend verificar e criar sessão
+        const response = await fetch('http://localhost:5000/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          credentials: 'include', // Para enviar cookies de sessão
+          body: JSON.stringify({ idToken })
+        });
+
+        if (response.ok) {
+          showMessage("Login realizado com sucesso!", "success");
+          setTimeout(() => {
+            window.location.href = "site.html";
+          }, 2000);
+        } else {
+          const errorData = await response.json();
+          showMessage("Erro ao fazer login: " + (errorData.error || "Erro desconhecido"), "error");
+        }
+      } catch (error) {
+        showMessage("Erro ao fazer login: " + traduzErro(error.code), "error");
+      }
+    });
+
+    function showMessage(text, type) {
+      messageDiv.textContent = text;
+      messageDiv.className = "alert " + type;
+      messageDiv.style.display = "block";
+      setTimeout(() => messageDiv.style.display = "none", 4000);
+    }
+
+    function traduzErro(code) {
+      switch (code) {
+        case "auth/invalid-email": return "Email inválido.";
+        case "auth/user-disabled": return "Usuário desativado.";
+        case "auth/user-not-found": return "Usuário não encontrado.";
+        case "auth/wrong-password": return "Senha incorreta.";
+        default: return "Erro inesperado. Tente novamente.";
+      }
+    }
+
+  document.getElementById("goToRegister").addEventListener("click", () => {
+      window.location.href = "register.html";
+    });
+  </script>
+</body>
+</html>
